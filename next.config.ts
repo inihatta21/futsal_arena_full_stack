@@ -7,6 +7,12 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
+  images: {
+    remotePatterns: [
+      // Allow Supabase Storage public URLs for profile photos
+      new URL("https://sxbqxhjonhstiilayoso.supabase.co/storage/v1/object/public/**"),
+    ],
+  },
   turbopack: {
     rules: {
       "*.css": {

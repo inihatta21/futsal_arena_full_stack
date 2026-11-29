@@ -1,26 +1,215 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --lime: #C6FF33;
+  --black: #121013;
+  --gray: #595957;
+  --white: #FFFFFF;
+  --black-secondary: #181C14;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-lime: var(--lime);
+  --color-black: var(--black);
+  --color-gray: var(--gray);
+  --color-white: var(--white);
+  --color-black-sec: var(--black-secondary);
+  --font-calistoga: var(--font-calistoga);
+  --font-inter: var(--font-inter);
 }
 
-@media (prefers-color-scheme: dark) {
+/* @media (prefers-color-scheme: dark) {
   :root {
     --background: #0a0a0a;
     --foreground: #ededed;
   }
-}
+} */
 
 body {
-  background: var(--background);
-  color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+@keyframes landing-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes landing-hero-drift {
+  from {
+    transform: scale(1.055);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes popup-overlay-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes popup-overlay-exit {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes popup-panel-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes popup-panel-exit {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.98);
+  }
+}
+
+[data-popup-overlay] {
+  animation: popup-overlay-enter 220ms ease-out both;
+}
+
+[data-popup-panel] {
+  animation: popup-panel-enter 260ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+[data-popup-overlay][data-popup-closing="true"] {
+  animation: popup-overlay-exit 220ms ease-in both;
+  pointer-events: none;
+}
+
+[data-popup-overlay][data-popup-closing="true"] [data-popup-panel] {
+  animation: popup-panel-exit 220ms ease-in both;
+}
+
+.landing-hero-enter {
+  animation: landing-fade-up 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.landing-hero-enter[data-enter-delay="1"] {
+  animation-delay: 80ms;
+}
+
+.landing-hero-enter[data-enter-delay="2"] {
+  animation-delay: 180ms;
+}
+
+.landing-hero-enter[data-enter-delay="3"] {
+  animation-delay: 280ms;
+}
+
+.landing-hero-enter[data-enter-delay="4"] {
+  animation-delay: 380ms;
+}
+
+.landing-hero-image {
+  animation: landing-hero-drift 1400ms ease-out both;
+}
+
+.landing-motion-ready [data-reveal] {
+  opacity: 0;
+  transition:
+    opacity 650ms ease,
+    transform 650ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.landing-motion-ready [data-reveal="up"] {
+  transform: translate3d(0, 22px, 0);
+}
+
+.landing-motion-ready [data-reveal="left"] {
+  transform: translate3d(-22px, 0, 0);
+}
+
+.landing-motion-ready [data-reveal="right"] {
+  transform: translate3d(22px, 0, 0);
+}
+
+.landing-motion-ready [data-reveal="scale"] {
+  transform: scale(0.97);
+}
+
+.landing-motion-ready [data-reveal].is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+.landing-motion-ready [data-reveal-delay="1"] {
+  transition-delay: 80ms;
+}
+
+.landing-motion-ready [data-reveal-delay="2"] {
+  transition-delay: 160ms;
+}
+
+.landing-motion-ready [data-reveal-delay="3"] {
+  transition-delay: 240ms;
+}
+
+.landing-hover-card {
+  transition:
+    transform 220ms ease,
+    border-color 220ms ease,
+    box-shadow 220ms ease;
+}
+
+.landing-image-zoom {
+  transition: transform 500ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.landing-cta {
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.landing-cta:hover {
+  box-shadow: 0 8px 24px rgb(198 255 51 / 22%);
+}
+
+@media (hover: hover) {
+  .landing-hover-card:hover {
+    transform: translateY(-4px);
+    border-color: rgb(198 255 51 / 28%);
+    box-shadow: 0 14px 32px rgb(0 0 0 / 18%);
+  }
+
+  .landing-image-group:hover .landing-image-zoom {
+    transform: scale(1.045);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
