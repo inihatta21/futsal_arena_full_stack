@@ -5,6 +5,30 @@ import { Heading } from "../headings/Heading";
 import { Text } from "../headings/Text";
 import type { OperationalStatus } from "@/app/actions/get-booking";
 
+function formatOperationalTime(value: string) {
+  const times = Array.from(
+    value.matchAll(
+      /(?:^|\D)([01]?\d|2[0-3])[:.]([0-5]\d)(?::[0-5]\d)?(?=\D|$)/g,
+    ),
+    (match) => `${match[1].padStart(2, "0")}.${match[2]}`,
+  );
+
+  if (times.length >= 2) return `${times[0]}–${times[1]} WITA`;
+  if (times.length === 1) {
+    const [hour, minute] = times[0].split(".").map(Number);
+    const totalEndMinutes = hour * 60 + minute + 60;
+    const endMinutes = totalEndMinutes % (24 * 60);
+    const endTime = `${String(Math.floor(endMinutes / 60)).padStart(2, "0")}.${String(
+      endMinutes % 60,
+    ).padStart(2, "0")}`;
+    const nextDay = totalEndMinutes >= 24 * 60 ? " (+1 hari)" : "";
+
+    return `${times[0]}–${endTime} WITA${nextDay}`;
+  }
+
+  return value;
+}
+
 export function CardDataOperasional({
   waktu,
   lapangan,
@@ -17,6 +41,7 @@ export function CardDataOperasional({
   onEdit: () => void;
 }) {
   const isEnabled = status === "enabled";
+  const displayTime = formatOperationalTime(waktu);
 
   return (
     <div
@@ -28,7 +53,7 @@ export function CardDataOperasional({
     >
       <div className={cn("flex min-w-0 flex-col gap-[6px]")}>
         <Heading
-          text={waktu}
+          text={displayTime}
           type="heading3"
           style={["text-(--color-lime)"]}
         />
@@ -48,7 +73,7 @@ export function CardDataOperasional({
         <button
           type="button"
           onClick={onEdit}
-          aria-label={`Edit operasional ${waktu} ${lapangan}`}
+          aria-label={`Edit operasional ${displayTime} ${lapangan}`}
           className={cn("cursor-pointer")}
         >
           <Image src={EditIcon} alt="" width={24} height={24} />

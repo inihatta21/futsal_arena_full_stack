@@ -6,8 +6,13 @@ import {
   getOperasional,
   updateBooking,
 } from "@/app/actions/get-booking";
+import { deleteBooking } from "@/app/actions/delete-booking";
 import { supabase } from "@/app/supabase/supabase-client";
-import { alertError, alertSuccess } from "@/app/components/alert/alert";
+import {
+  alertConfirm,
+  alertError,
+  alertSuccess,
+} from "@/app/components/alert/alert";
 import { CardDataBooking } from "@/app/components/cards/CardDataBooking";
 import { LoadingIndicator } from "@/app/components/feedback/LoadingIndicator";
 import { Heading } from "@/app/components/headings/Heading";
@@ -48,6 +53,48 @@ function firstRelation<T>(relation: Relation<T> | undefined) {
   return Array.isArray(relation) ? relation[0] : relation ?? undefined;
 }
 
+function formatBookingDate(value: string) {
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+
+  if (
+    !Number.isFinite(date.getTime()) ||
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return value;
+  }
+
+  return new Intl.DateTimeFormat("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(date);
+}
+
+function formatBookingTime(value: string | undefined) {
+  if (!value) return "-";
+
+  const formatTime = (time: string) => {
+    const match = time.match(/^\s*(\d{1,2}):([0-5]\d)(?::[0-5]\d)?\s*$/);
+    if (!match || Number(match[1]) > 23) return null;
+
+    return `${match[1].padStart(2, "0")}.${match[2]}`;
+  };
+
+  const range = value.split(/\s*[-–—]\s*/);
+  if (range.length === 2) {
+    const start = formatTime(range[0]);
+    const end = formatTime(range[1]);
+    if (start && end) return `${start}–${end} WITA`;
+  }
+
+  const time = formatTime(value);
+  return time ? `${time} WITA` : value;
+}
+
 function BookingDataUser() {
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
   const [jamOptions, setJamOptions] = useState<
@@ -67,6 +114,9 @@ function BookingDataUser() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [deletingBookingId, setDeletingBookingId] = useState<number | null>(
+    null,
+  );
   const [loadError, setLoadError] = useState<string | null>(null);
   const [realtimeError, setRealtimeError] = useState<string | null>(null);
   const [dateFilter, setDateFilter] = useState("");
@@ -206,6 +256,51 @@ function BookingDataUser() {
     return matchesDate && matchesUser;
   });
 
+  async function handleDelete(booking: BookingRecord) {
+    if (deletingBookingId !== null) return;
+
+    const user = firstRelation(booking.users);
+    const customerName =
+      `${user?.first_name ?? "Pengguna"} ${user?.last_name ?? ""}`.trim();
+    const confirmation = await alertConfirm(
+      "Hapus booking?",
+      `Booking ${customerName} tanggal ${formatBookingDate(booking.tanggal)} dan data pembayaran terkait akan dihapus.`,
+    );
+
+    if (!confirmation.isConfirmed) return;
+
+    setDeletingBookingId(booking.id);
+    try {
+      const result = await deleteBooking(booking.id);
+      if (!result.status) {
+        if (result.bookingDeleted) {
+          setBookings((current) =>
+            current.filter((entry) => entry.id !== booking.id),
+          );
+          if (selectedBooking?.id === booking.id) setSelectedBooking(null);
+        }
+        await alertError("Gagal menghapus booking", result.error);
+        return;
+      }
+
+      setBookings((current) =>
+        current.filter((entry) => entry.id !== booking.id),
+      );
+      if (selectedBooking?.id === booking.id) setSelectedBooking(null);
+      await alertSuccess(
+        "Berhasil",
+        "Booking dan data pembayaran terkait berhasil dihapus.",
+      );
+    } catch (error) {
+      await alertError(
+        "Gagal menghapus booking",
+        error instanceof Error ? error.message : "Terjadi kesalahan.",
+      );
+    } finally {
+      setDeletingBookingId(null);
+    }
+  }
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedBooking || isSaving) return;
@@ -334,12 +429,12 @@ function BookingDataUser() {
                   nomer={index + 1}
                   user={`${user?.first_name ?? "Pengguna"} ${user?.last_name ?? ""}`}
                   lapangan={field?.nama_lapangan ?? "-"}
-                  tanggal={new Date(
-                    `${booking.tanggal}T00:00:00`,
-                  ).toLocaleDateString("id-ID")}
-                  jam={slot?.waktu ?? "-"}
-                  waktu={`${booking.waktu} Jam`}
+                  tanggal={formatBookingDate(booking.tanggal)}
+                  jam={formatBookingTime(slot?.waktu)}
+                  waktu={`${booking.waktu} jam`}
                   onEdit={() => openEditPopup(booking)}
+                  onDelete={() => void handleDelete(booking)}
+                  isDeleting={deletingBookingId === booking.id}
                 />
               );
             })}
