@@ -16,9 +16,35 @@ const interFont = Inter({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://futsal-arena-sable.vercel.app"),
   title: "Futsal Arena",
   description:
     "Booking lapangan futsal di Mataram. Bawa timmu, pilih jadwal, dan mulai permainan di Futsal Arena.",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    title: "Futsal Arena",
+    description:
+      "Booking lapangan futsal di Mataram. Bawa timmu, pilih jadwal, dan mulai permainan di Futsal Arena.",
+    url: "/",
+    siteName: "Futsal Arena",
+    locale: "id_ID",
+    type: "website",
+    images: [
+      {
+        url: "/landing%20page/pexels-fredvlazco-35334508.jpg",
+        alt: "Lapangan futsal Futsal Arena",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Futsal Arena",
+    description:
+      "Booking lapangan futsal di Mataram. Bawa timmu, pilih jadwal, dan mulai permainan di Futsal Arena.",
+    images: ["/landing%20page/pexels-fredvlazco-35334508.jpg"],
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
