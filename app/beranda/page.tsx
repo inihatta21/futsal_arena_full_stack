@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Heading } from "../components/headings/Heading";
 import { Text } from "../components/headings/Text";
@@ -33,6 +34,16 @@ function BerandaUser() {
   // state data
   const [booking, setBooking] = useState<UserBooking[]>([]);
   const [isLoadingBooking, setIsLoadingBooking] = useState(true);
+  const today = new Date();
+  const todayDate = [
+    today.getFullYear(),
+    String(today.getMonth() + 1).padStart(2, "0"),
+    String(today.getDate()).padStart(2, "0"),
+  ].join("-");
+  const upcomingBookings = booking.filter(
+    (item) =>
+      /^\d{4}-\d{2}-\d{2}$/.test(item.tanggal) && item.tanggal >= todayDate,
+  );
 
   // get user
   useEffect(() => {
@@ -92,14 +103,32 @@ function BerandaUser() {
             text="Periksa Jadwal anda. Jangan sampai jadwal terlewat."
             style={["text-white"]}
           />
+          <Link
+            href="/beranda/booking"
+            className={cn(
+              "w-fit rounded-[10px] bg-(--color-lime)",
+              "px-[20px] py-[12px] font-bold text-black",
+              "transition-opacity hover:opacity-90",
+              "focus-visible:outline-2 focus-visible:outline-offset-2",
+              "focus-visible:outline-(--color-lime)",
+            )}
+          >
+            Booking Sekarang
+          </Link>
         </div>
         {/* booking */}
         <div
           className={cn("flex flex-col gap-[15px]", "pb-[200px] lg:pb-[0px]")}
         >
           <Heading text="Jadwal Bermain" style={["text-(--color-lime)"]} />
+          {upcomingBookings.length > 0 && (
+            <Text
+              text="Jika ingin merubah jadwal atau melakukan pembatalan booking. Silahkan hubungi 08973643744"
+              style={["text-white"]}
+            />
+          )}
           <DataBookingCom
-            data={booking}
+            data={upcomingBookings}
             isLoading={isLoadingBooking}
           />
         </div>
