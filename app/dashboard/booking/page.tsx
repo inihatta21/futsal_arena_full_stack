@@ -98,7 +98,7 @@ function formatBookingTime(value: string | undefined) {
 function BookingDataUser() {
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
   const [jamOptions, setJamOptions] = useState<
-    { id: number; label: string }[]
+    { id: number; label: string; lapangan: number; status: string }[]
   >([]);
   const [lapanganOptions, setLapanganOptions] = useState<
     { id: number; label: string }[]
@@ -147,7 +147,14 @@ function BookingDataUser() {
 
       if (version === requestVersion.current) {
         setBookings(bookingResult.bookings as BookingRecord[]);
-        setJamOptions(times.map((item) => ({ id: item.id, label: item.waktu })));
+        setJamOptions(
+          times.map((item) => ({
+            id: item.id,
+            label: item.waktu,
+            lapangan: item.lapangan,
+            status: item.status,
+          })),
+        );
         setLapanganOptions(
           courts.map((item) => ({ id: item.id, label: item.nama_lapangan })),
         );
@@ -240,8 +247,26 @@ function BookingDataUser() {
     event: ChangeEvent<HTMLInputElement | HTMLSelectElement>,
   ) {
     const { name, value } = event.target;
-    setFormData((current) => ({ ...current, [name]: value }));
+    setFormData((current) => {
+      if (name === "lapangan" && value !== current.lapangan) {
+        return { ...current, lapangan: value, jam: "" };
+      }
+
+      return { ...current, [name]: value };
+    });
   }
+
+  const availableJamOptions = jamOptions
+    .filter(
+      (option) =>
+        String(option.lapangan) === formData.lapangan &&
+        (option.status === "enabled" || String(option.id) === formData.jam),
+    )
+    .map(({ id, label, status }) => ({
+      id,
+      label: status === "enabled" ? label : `${label} (nonaktif)`,
+      disabled: status !== "enabled",
+    }));
 
   const normalizedUserFilter = userFilter.trim().toLocaleLowerCase("id");
   const filteredBookings = bookings.filter((booking) => {
@@ -304,6 +329,19 @@ function BookingDataUser() {
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedBooking || isSaving) return;
+
+    const selectedSlot = jamOptions.find(
+      (option) =>
+        String(option.id) === formData.jam &&
+        String(option.lapangan) === formData.lapangan,
+    );
+    if (!selectedSlot || selectedSlot.status !== "enabled") {
+      await alertError(
+        "Pilih waktu main",
+        "Pilih jadwal aktif yang tersedia untuk lapangan ini.",
+      );
+      return;
+    }
 
     setIsSaving(true);
     try {
@@ -444,8 +482,15 @@ function BookingDataUser() {
 
       {selectedBooking && (
         <EditBookingPopPup
-          values={formData}
-          jamOptions={jamOptions}
+          values={{
+            ...formData,
+            jam: availableJamOptions.some(
+              (option) => String(option.id) === formData.jam,
+            )
+              ? formData.jam
+              : "",
+          }}
+          jamOptions={availableJamOptions}
           lapanganOptions={lapanganOptions}
           isSaving={isSaving}
           onChange={handleChange}
