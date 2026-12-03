@@ -103,7 +103,7 @@ function Checkout() {
         return;
       }
 
-      const request = await fetch("http://localhost:3000/api/transaction", {
+      const request = await fetch("/api/transaction", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
