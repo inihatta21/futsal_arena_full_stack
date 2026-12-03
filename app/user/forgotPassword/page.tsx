@@ -66,7 +66,7 @@ export default function ForgotPasswordPage({
           Lupa Password
         </h1>
         <Text
-          text="Masukkan email akun Anda. Supabase akan mengirim tautan untuk mengatur ulang password."
+          text="Masukkan email akun Anda"
           style={["text-white"]}
         />
       </div>

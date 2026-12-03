@@ -42,10 +42,21 @@ export function AuthContextProvider({ children }: { children: ReactNode }) {
 
     const {
       data: { subscription },
-    } = supabase().auth.onAuthStateChange((_event, session) => {
+    } = supabase().auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null);
       if (!session?.user) setProfile(null);
       setIsLoading(false);
+
+      if (event === "PASSWORD_RECOVERY" && session?.user) {
+        const resetPath =
+          session.user.app_metadata?.role === "owner"
+            ? "/owner/resetPassword"
+            : "/user/resetPassword";
+
+        if (window.location.pathname !== resetPath) {
+          window.location.replace(resetPath);
+        }
+      }
     });
 
     return () => {

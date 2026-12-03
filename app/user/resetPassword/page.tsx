@@ -175,6 +175,7 @@ export default function ResetPasswordPage({
           <Input
             name="password"
             type="password"
+            showPasswordToggle
             placeholder="Masukkan password baru"
             label="Password baru"
             subLabel="Gunakan password yang memenuhi kebijakan keamanan akun."
@@ -185,6 +186,7 @@ export default function ResetPasswordPage({
           <Input
             name="confirmPassword"
             type="password"
+            showPasswordToggle
             placeholder="Ulangi password baru"
             label="Konfirmasi password"
             value={confirmPassword}
