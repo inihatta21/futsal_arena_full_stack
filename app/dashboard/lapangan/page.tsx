@@ -137,7 +137,10 @@ function LapanganDashboard() {
 
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const { name, value } = event.target;
-    setFormData((current) => ({ ...current, [name]: value }));
+    setFormData((current) => ({
+      ...current,
+      [name]: name === "harga" ? value.replace(/\D/g, "") : value,
+    }));
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {

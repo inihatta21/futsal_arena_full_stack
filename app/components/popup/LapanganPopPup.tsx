@@ -84,12 +84,15 @@ export default function LapanganPopPup({
             <input
               id="court-price"
               name="harga"
-              type="number"
-              min="1"
-              step="1"
-              value={values.harga}
+              type="text"
+              inputMode="numeric"
+              value={
+                values.harga
+                  ? `Rp ${new Intl.NumberFormat("id-ID").format(Number(values.harga))}`
+                  : ""
+              }
               onChange={onChange}
-              placeholder="Masukkan harga"
+              placeholder="Rp 100.000"
               required
               className={fieldClassName}
             />

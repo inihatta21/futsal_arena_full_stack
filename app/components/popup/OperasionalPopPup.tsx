@@ -7,7 +7,6 @@ import { usePopupTransition } from "./usePopupTransition";
 export type OperasionalFormData = {
   lapangan: string;
   startTime: string;
-  endTime: string;
   status: OperationalStatus;
 };
 
@@ -89,35 +88,22 @@ export default function OperasionalPopPup({
             </select>
           </div>
 
-          <div className={cn("grid grid-cols-1 gap-[12px] sm:grid-cols-2")}>
-            <div className={cn("flex flex-col gap-[5px]")}>
-              <label htmlFor="operasional-start" className={labelClassName}>
-                Jam mulai
-              </label>
-              <input
-                id="operasional-start"
-                name="startTime"
-                type="time"
-                value={values.startTime}
-                onChange={onChange}
-                required={mode === "create"}
-                className={fieldClassName}
-              />
-            </div>
-            <div className={cn("flex flex-col gap-[5px]")}>
-              <label htmlFor="operasional-end" className={labelClassName}>
-                Jam berakhir
-              </label>
-              <input
-                id="operasional-end"
-                name="endTime"
-                type="time"
-                value={values.endTime}
-                onChange={onChange}
-                required={mode === "create"}
-                className={fieldClassName}
-              />
-            </div>
+          <div className={cn("flex flex-col gap-[5px]")}>
+            <label htmlFor="operasional-start" className={labelClassName}>
+              Jam mulai
+            </label>
+            <input
+              id="operasional-start"
+              name="startTime"
+              type="time"
+              value={values.startTime}
+              onChange={onChange}
+              required={mode === "create"}
+              className={fieldClassName}
+            />
+            <p className={cn("text-[10px] text-(--color-gray)")}>
+              Jam selesai otomatis dihitung satu jam setelah jam mulai.
+            </p>
           </div>
 
           <div className={cn("flex flex-col gap-[5px]")}>

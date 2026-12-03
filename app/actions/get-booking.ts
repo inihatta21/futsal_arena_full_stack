@@ -86,17 +86,8 @@ export async function getOperasional(): Promise<OperasionalRecord[]> {
 }
 
 function validateOperasional(input: OperasionalInput) {
-  const timeRange = input.waktu.match(
-    /^([01]\d|2[0-3]):([0-5]\d)\s-\s([01]\d|2[0-3]):([0-5]\d)$/,
-  );
-  if (!timeRange) {
-    return { error: "Waktu operasional harus berisi jam mulai dan berakhir." } as const;
-  }
-
-  const startMinutes = Number(timeRange[1]) * 60 + Number(timeRange[2]);
-  const endMinutes = Number(timeRange[3]) * 60 + Number(timeRange[4]);
-  if (endMinutes <= startMinutes) {
-    return { error: "Jam berakhir harus setelah jam mulai." } as const;
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(input.waktu)) {
+    return { error: "Waktu operasional harus berupa jam mulai yang valid." } as const;
   }
   if (!Number.isSafeInteger(input.lapangan) || input.lapangan <= 0) {
     return { error: "Pilih lapangan yang valid." } as const;
@@ -114,13 +105,53 @@ function validateOperasional(input: OperasionalInput) {
   } as const;
 }
 
+function getTimeInMinutes(value: string) {
+  const match = value.match(/^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d(?:\.\d+)?)?$/);
+  if (!match) return null;
+
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+function operationalTimesOverlap(firstStart: number, secondStart: number) {
+  const minutesPerDay = 24 * 60;
+  const difference = (firstStart - secondStart + minutesPerDay) % minutesPerDay;
+
+  return difference < 60 || difference > minutesPerDay - 60;
+}
+
 export async function createOperasional(input: OperasionalInput) {
   const validation = validateOperasional(input);
   if ("error" in validation) {
     return { status: false as const, error: validation.error };
   }
 
-  const { error } = await supabase()
+  const client = supabase();
+  const { data: existing, error: lookupError } = await client
+    .from("operasional")
+    .select("waktu")
+    .eq("lapangan", validation.data.lapangan);
+
+  if (lookupError) {
+    return { status: false as const, error: lookupError.message };
+  }
+  const newStart = getTimeInMinutes(validation.data.waktu);
+  const hasOverlap = existing.some((item) => {
+    const existingStart = getTimeInMinutes(item.waktu);
+    return (
+      newStart !== null &&
+      existingStart !== null &&
+      operationalTimesOverlap(newStart, existingStart)
+    );
+  });
+
+  if (hasOverlap) {
+    return {
+      status: false as const,
+      error: "Rentang waktu operasional ini sudah tersedia pada lapangan tersebut.",
+    };
+  }
+
+  const { error } = await client
     .from("operasional")
     .insert(validation.data);
   if (error) {
@@ -137,22 +168,10 @@ export async function updateOperasional(
   const updates: OperasionalUpdateInput = {};
 
   if (input.waktu !== undefined) {
-    const timeRange = input.waktu.match(
-      /^([01]\d|2[0-3]):([0-5]\d)\s-\s([01]\d|2[0-3]):([0-5]\d)$/,
-    );
-    if (!timeRange) {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(input.waktu)) {
       return {
         status: false as const,
-        error: "Waktu operasional harus berisi jam mulai dan berakhir.",
-      };
-    }
-
-    const startMinutes = Number(timeRange[1]) * 60 + Number(timeRange[2]);
-    const endMinutes = Number(timeRange[3]) * 60 + Number(timeRange[4]);
-    if (endMinutes <= startMinutes) {
-      return {
-        status: false as const,
-        error: "Jam berakhir harus setelah jam mulai.",
+        error: "Waktu operasional harus berupa jam mulai yang valid.",
       };
     }
     updates.waktu = input.waktu;

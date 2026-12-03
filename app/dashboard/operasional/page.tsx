@@ -37,12 +37,11 @@ type LapanganOption = {
 const emptyForm: OperasionalFormData = {
   lapangan: "",
   startTime: "",
-  endTime: "",
   status: "enabled",
 };
 
 function getTimeParts(waktu: string) {
-  const [startTime, endTime] = waktu.match(/(?:[01]?\d|2[0-3])[:.][0-5]\d/g) ?? [];
+  const [startTime] = waktu.match(/(?:[01]?\d|2[0-3])[:.][0-5]\d/g) ?? [];
   const normalize = (time: string | undefined) => {
     if (!time) return "";
     const [hour, minute] = time.split(/[:.]/);
@@ -51,7 +50,6 @@ function getTimeParts(waktu: string) {
 
   return {
     startTime: normalize(startTime),
-    endTime: normalize(endTime),
   };
 }
 
@@ -200,7 +198,7 @@ function OperasionalDashboard() {
 
     const selectedId = selectedOperasional?.id;
     const input: OperasionalInput = {
-      waktu: `${formData.startTime} - ${formData.endTime}`,
+      waktu: formData.startTime,
       status: formData.status,
       lapangan: Number(formData.lapangan),
     };
@@ -208,10 +206,7 @@ function OperasionalDashboard() {
 
     if (popupMode === "edit" && selectedOperasional) {
       const originalForm = getOperasionalFormData(selectedOperasional);
-      if (
-        formData.startTime !== originalForm.startTime ||
-        formData.endTime !== originalForm.endTime
-      ) {
+      if (formData.startTime !== originalForm.startTime) {
         changes.waktu = input.waktu;
       }
       if (formData.status !== selectedOperasional.status) {
