@@ -47,6 +47,27 @@ function formatDate(value: string) {
   }).format(date);
 }
 
+function formatSelectedDate(value: string) {
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  if (
+    !value ||
+    Number.isNaN(date.getTime()) ||
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return "";
+  }
+
+  return new Intl.DateTimeFormat("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(date);
+}
+
 function xmlEscape(value: string) {
   return value
     .replaceAll("&", "&amp;")
@@ -188,10 +209,6 @@ export default function OwnerDashboardPage() {
     (total, payment) => total + Number(payment.total_bayar || 0),
     0,
   );
-  const averageIncome =
-    filteredPayments.length > 0
-      ? totalIncome / filteredPayments.length
-      : 0;
   const periodLabel =
     period === "day"
       ? periodValue
@@ -267,18 +284,32 @@ export default function OwnerDashboardPage() {
                 ? "Pilih bulan"
                 : "Masukkan tahun"}
           </span>
-          <input
-            type={period === "day" ? "date" : period === "month" ? "month" : "number"}
-            min={period === "year" ? "2000" : undefined}
-            max={period === "year" ? "9999" : undefined}
-            value={periodValue}
-            onChange={(event) => setPeriodValue(event.target.value)}
-            aria-label="Periode laporan penghasilan"
-            className={cn(
-              "w-full rounded-[10px] border-2 border-(--color-lime)",
-              "bg-white px-[14px] py-[10px] text-black",
+          <div className={cn("relative w-full")}>
+            <input
+              type={period === "day" ? "date" : period === "month" ? "month" : "number"}
+              min={period === "year" ? "2000" : undefined}
+              max={period === "year" ? "9999" : undefined}
+              value={periodValue}
+              onChange={(event) => setPeriodValue(event.target.value)}
+              aria-label="Periode laporan penghasilan"
+              className={cn(
+                "w-full rounded-[10px] border-2 border-(--color-lime)",
+                "bg-white px-[14px] py-[10px] text-black",
+                period === "day" && "text-transparent caret-transparent",
+              )}
+            />
+            {period === "day" && periodValue && (
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "pointer-events-none absolute inset-y-0 left-0",
+                  "flex items-center px-[14px] text-[14px] text-black",
+                )}
+              >
+                {formatSelectedDate(periodValue)}
+              </span>
             )}
-          />
+          </div>
         </label>
 
         <Button
@@ -305,7 +336,7 @@ export default function OwnerDashboardPage() {
         <>
           <div
             className={cn(
-              "grid grid-cols-1 gap-[15px] sm:grid-cols-2 xl:grid-cols-3",
+              "grid grid-cols-1 gap-[15px] sm:grid-cols-2",
             )}
           >
             <article
@@ -331,20 +362,6 @@ export default function OwnerDashboardPage() {
                 style={["text-(--color-lime)"]}
               />
               <Text text="Pembayaran pada periode terpilih" style={["text-(--color-gray)"]} />
-            </article>
-            <article
-              className={cn(
-                "rounded-[15px] border border-white/30 p-[20px]",
-                "flex flex-col gap-[10px]",
-              )}
-            >
-              <Text text="Rata-rata per transaksi" style={["text-white"]} />
-              <Heading
-                text={formatCurrency(averageIncome)}
-                type="heading2"
-                style={["text-(--color-lime)"]}
-              />
-              <Text text="Berdasarkan transaksi terpilih" style={["text-(--color-gray)"]} />
             </article>
           </div>
 

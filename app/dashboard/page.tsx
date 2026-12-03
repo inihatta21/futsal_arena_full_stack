@@ -5,7 +5,7 @@ import { getBookingWithTanggal } from "../actions/get-booking";
 import { Heading } from "../components/headings/Heading";
 import { Text } from "../components/headings/Text";
 import { CardTableBooking } from "../components/cards/CardTableBooking";
-import { cn } from "../helper/util";
+import { cn, convertToRupiah } from "../helper/util";
 import { LoadingIndicator } from "../components/feedback/LoadingIndicator";
 import { alertError } from "../components/alert/alert";
 
@@ -15,6 +15,7 @@ type DashboardBooking = {
   users: Relation<{ first_name: string; last_name: string }>;
   lapangan_data: Relation<{ nama_lapangan: string }>;
   jam_data: Relation<{ waktu: string }>;
+  pembayaran: Relation<{ total_bayar: number }>;
   waktu: number;
 };
 
@@ -75,6 +76,11 @@ function Dashboard() {
     month: "long",
     year: "numeric",
   }) ?? "";
+  const totalIncome =
+    booking?.reduce((total, item) => {
+      const payment = firstRelation(item.pembayaran);
+      return total + Number(payment?.total_bayar ?? 0);
+    }, 0) ?? 0;
 
   return (
     <div className={cn("flex flex-col gap-[25px]")}>
@@ -86,6 +92,39 @@ function Dashboard() {
           text={`Jadwal permainan untuk hari ini (${dateNow})`}
         />
       </div>
+
+      {isLoading ? (
+        <LoadingIndicator label="Memuat ringkasan hari ini..." />
+      ) : (
+        <div className={cn("grid grid-cols-1 gap-[15px] sm:grid-cols-2")}>
+          <article
+            className={cn(
+              "rounded-[15px] border border-white/30 p-[20px]",
+              "flex flex-col gap-[8px]",
+            )}
+          >
+            <Text text="Jumlah permainan hari ini" style={["text-white"]} />
+            <Heading
+              text={String(booking?.length ?? 0)}
+              type="heading2"
+              style={["text-(--color-lime)"]}
+            />
+          </article>
+          <article
+            className={cn(
+              "rounded-[15px] border border-white/30 p-[20px]",
+              "flex flex-col gap-[8px]",
+            )}
+          >
+            <Text text="Total pendapatan hari ini" style={["text-white"]} />
+            <Heading
+              text={convertToRupiah(totalIncome)}
+              type="heading2"
+              style={["text-(--color-lime)"]}
+            />
+          </article>
+        </div>
+      )}
 
       {isLoading ? (
         <LoadingIndicator label="Memuat jadwal permainan..." />
