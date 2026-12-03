@@ -136,6 +136,7 @@ export function FormLogin({
           change={change}
           type="password"
           name="password"
+          showPasswordToggle
           placeholder="Masukkan password"
           label="Password"
           subLabel="Password wajib dimasukkan"

@@ -58,15 +58,21 @@ function Checkout() {
   const router = useRouter();
 
   // locale storage data
-  const [bookingStorage, setBookingStorage] = useLocalStorage("booking", {
-    user: "",
-    first_name: "",
-    last_name: "",
-    tanggal: "",
-    jam: "",
-    waktu: "",
-    lapangan: "",
-  });
+  const [bookingStorage, setBookingStorage, removeBookingStorage] =
+    useLocalStorage("booking", {
+      user: "",
+      first_name: "",
+      last_name: "",
+      tanggal: "",
+      jam: "",
+      waktu: "",
+      lapangan: "",
+    });
+
+  function cancelCheckout() {
+    removeBookingStorage();
+    router.push("/beranda/booking");
+  }
 
   // detail checkout
   const detailCheckout: DataBookingType = {
@@ -274,6 +280,7 @@ function Checkout() {
                 ) : (
                   <DetailCheckout
                     click={transactionPopUp}
+                    cancel={cancelCheckout}
                     data={detailCheckout}
                   />
                 )}

@@ -92,6 +92,7 @@ export default function OwnerLoginPage() {
         <Input
           name="password"
           type="password"
+          showPasswordToggle
           placeholder="Masukkan password"
           label="Password"
           subLabel="Password akun owner"
