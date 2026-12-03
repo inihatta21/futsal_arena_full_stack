@@ -42,6 +42,7 @@ function UserBooking() {
     jam: "",
     waktu: "",
     lapangan: "",
+    checkout_created_at: "",
   });
 
   // handle change
@@ -97,6 +98,7 @@ function UserBooking() {
           jam: formData.jam,
           waktu: formData.waktu,
           lapangan: formData.lapangan,
+          checkout_created_at: new Date().toISOString(),
         });
 
         router.push("/beranda/checkout");

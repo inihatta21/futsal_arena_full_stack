@@ -1,5 +1,6 @@
 import { supabase } from "../supabase/supabase-client";
 import { CreateBookingType, CreatePembayaranType } from "../types/data-type";
+import { isBookingStartInFuture } from "../helper/booking-time";
 
 export async function getBookingUser(id: number) {
   // select data
@@ -406,6 +407,11 @@ export async function getBookingDateAndTime(
     return { status: false as const, error: slotError };
   }
 
+  const startTimeError = await validateBookingStartTime(tanggal, waktu);
+  if (startTimeError) {
+    return { status: false as const, error: startTimeError };
+  }
+
   const { data, error } = await supabase()
     .from("booking")
     .select("id")
@@ -418,6 +424,22 @@ export async function getBookingDateAndTime(
     return { status: false as const, error: error.message };
   }
   return { status: true as const, isBooked: data !== null };
+}
+
+async function validateBookingStartTime(tanggal: string, slotId: number) {
+  const { data, error } = await supabase()
+    .from("operasional")
+    .select("waktu")
+    .eq("id", slotId)
+    .maybeSingle();
+
+  if (error) return error.message;
+  if (!data) return "Jadwal operasional tidak ditemukan.";
+  if (!isBookingStartInFuture(tanggal, data.waktu)) {
+    return "Tanggal atau waktu booking sudah lewat. Silakan pilih jadwal mendatang.";
+  }
+
+  return null;
 }
 
 export async function createBooking(dataRequest: CreateBookingType) {

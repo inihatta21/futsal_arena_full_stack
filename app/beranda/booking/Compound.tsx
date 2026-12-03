@@ -12,6 +12,10 @@ import {
 } from "@/app/components/inputs/Select";
 import { supabase } from "@/app/supabase/supabase-client";
 import { cn } from "@/app/helper/util";
+import {
+  getWitaDateTime,
+  isBookingStartInFuture,
+} from "@/app/helper/booking-time";
 import { useEffect, useState } from "react";
 
 export type BookingFormValues = {
@@ -42,11 +46,14 @@ export function BookingForm({
   >([]);
   const [isLoadingOptions, setIsLoadingOptions] = useState(true);
   const [optionsError, setOptionsError] = useState<string | null>(null);
+  const [now, setNow] = useState(() => new Date());
 
   const availableSlots = operasional.filter(
     (item) =>
       item.status === "enabled" &&
-      String(item.lapangan) === values.lapangan,
+      String(item.lapangan) === values.lapangan &&
+      (!values.tanggal ||
+        isBookingStartInFuture(values.tanggal, item.waktu, now)),
   );
   const isSelectedSlotAvailable = availableSlots.some(
     (item) => String(item.id) === values.jam,
@@ -54,6 +61,7 @@ export function BookingForm({
   const durations = Array.from({ length: 9 }, (_, index) => index + 1);
 
   useEffect(() => {
+    const clockInterval = window.setInterval(() => setNow(new Date()), 30_000);
     let cancelled = false;
 
     async function loadBookingOptions(showLoader: boolean) {
@@ -102,6 +110,7 @@ export function BookingForm({
 
     return () => {
       cancelled = true;
+      window.clearInterval(clockInterval);
       void client.removeChannel(channel);
     };
   }, []);
@@ -120,6 +129,7 @@ export function BookingForm({
         subLabel="Kapan kamu akan bermain"
         placeholder="DD/MM/YYYY"
         value={values.tanggal}
+        min={getWitaDateTime(now).date}
         required
       />
 

@@ -5,7 +5,7 @@ import { Text } from "@/app/components/headings/Text";
 import { cn } from "@/app/helper/util";
 import { DetailCheckout } from "./Compound";
 import { BeritaCom } from "../Compound";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   createBooking,
   createPembayaran,
@@ -23,7 +23,10 @@ import Script from "next/script";
 import { UserAuth } from "@/app/context/AuthContext";
 import { useRouter } from "next/navigation";
 import { LoadingIndicator } from "@/app/components/feedback/LoadingIndicator";
-import { alertError } from "@/app/components/alert/alert";
+import {
+  alertError,
+  alertSuccess,
+} from "@/app/components/alert/alert";
 
 declare global {
   interface Window {
@@ -35,11 +38,25 @@ declare global {
             payment_type: string;
             order_id: string;
           }) => void | Promise<void>;
+          onClose: () => void;
         },
       ) => void;
     };
   }
 }
+
+type CheckoutBookingStorage = {
+  user: string;
+  first_name: string;
+  last_name: string;
+  tanggal: string;
+  jam: string;
+  waktu: string;
+  lapangan: string;
+  checkout_created_at: string;
+};
+
+const CHECKOUT_EXPIRATION_MS = 2 * 60 * 60 * 1000;
 
 function Checkout() {
   const auth = UserAuth();
@@ -54,12 +71,18 @@ function Checkout() {
     null,
   );
   const [isLoadingTransaction, setIsLoadingTransaction] = useState(false);
+  const [isCheckoutSessionReady, setIsCheckoutSessionReady] = useState(false);
 
   const router = useRouter();
+  const finalizedOrders = useRef(new Set<string>());
+  const pollingOrders = useRef(new Set<string>());
+  const isMounted = useRef(true);
+  const returnedOrderId = useRef<string | null>(null);
+  const checkoutCompleted = useRef(false);
 
   // locale storage data
   const [bookingStorage, setBookingStorage, removeBookingStorage] =
-    useLocalStorage("booking", {
+    useLocalStorage<CheckoutBookingStorage>("booking", {
       user: "",
       first_name: "",
       last_name: "",
@@ -67,12 +90,153 @@ function Checkout() {
       jam: "",
       waktu: "",
       lapangan: "",
+      checkout_created_at: "",
     });
+  const isCheckoutDataValid = Boolean(
+    bookingStorage?.user &&
+      bookingStorage?.tanggal &&
+      bookingStorage?.jam &&
+      bookingStorage?.waktu &&
+      bookingStorage?.lapangan &&
+      bookingStorage?.checkout_created_at,
+  );
 
   function cancelCheckout() {
     removeBookingStorage();
     router.push("/beranda/booking");
   }
+
+  const finalizeSuccessfulPayment = useCallback(
+    async (orderId: string, paymentType: string) => {
+      if (finalizedOrders.current.has(orderId)) return;
+      finalizedOrders.current.add(orderId);
+
+      try {
+        const pembayaranRequest: CreatePembayaranType = {
+          total_bayar: dataHelp.total_bayar,
+          metode_pembayaran: paymentType,
+          order_id: orderId,
+          user: parseInt(bookingStorage?.user ?? ""),
+        };
+
+        const insertPembayaran = await createPembayaran(pembayaranRequest);
+        if (!insertPembayaran.status) {
+          throw new Error(
+            "Data pembayaran berhasil diproses tetapi gagal disimpan.",
+          );
+        }
+
+        const bookingRequest: CreateBookingType = {
+          tanggal: bookingStorage?.tanggal ?? "",
+          jam: parseInt(bookingStorage?.jam ?? "0", 10),
+          waktu: parseInt(bookingStorage?.waktu ?? "0", 10),
+          lapangan: parseInt(bookingStorage?.lapangan ?? "0", 10),
+          id_pembayaran: insertPembayaran.data.id,
+          user: parseInt(bookingStorage?.user ?? ""),
+        };
+
+        const insertBooking = await createBooking(bookingRequest);
+        if (!insertBooking.status) {
+          throw new Error(
+            `Pembayaran berhasil, tetapi booking gagal disimpan: ${insertBooking.error ?? "Jadwal tidak lagi tersedia."}`,
+          );
+        }
+
+        checkoutCompleted.current = true;
+        setBookingStorage({
+          user: "",
+          first_name: "",
+          last_name: "",
+          tanggal: "",
+          jam: "",
+          waktu: "",
+          lapangan: "",
+          checkout_created_at: "",
+        });
+        await alertSuccess(
+          "Pembayaran berhasil",
+          "Pembayaran dan booking Anda berhasil dikonfirmasi.",
+        );
+        router.replace("/beranda");
+      } catch (error) {
+        finalizedOrders.current.delete(orderId);
+        await alertError(
+          "Pembayaran berhasil, tetapi booking perlu diperiksa",
+          error instanceof Error ? error.message : "Terjadi kesalahan.",
+        );
+      }
+    },
+    [
+      bookingStorage,
+      dataHelp.total_bayar,
+      router,
+      setBookingStorage,
+    ],
+  );
+
+  const monitorClosedTransaction = useCallback(
+    async (orderId: string) => {
+      if (pollingOrders.current.has(orderId)) return;
+      pollingOrders.current.add(orderId);
+
+      try {
+        for (
+          let attempt = 0;
+          attempt < 180 && isMounted.current;
+          attempt += 1
+        ) {
+          if (attempt > 0) {
+            await new Promise((resolve) => window.setTimeout(resolve, 5000));
+          }
+          if (!isMounted.current || finalizedOrders.current.has(orderId)) {
+            return;
+          }
+
+          const response = await fetch(
+            `/api/transaction?order_id=${encodeURIComponent(orderId)}`,
+            { cache: "no-store" },
+          );
+          if (!response.ok) continue;
+
+          const status: {
+            transaction_status?: string;
+            payment_type?: string;
+            fraud_status?: string;
+          } = await response.json();
+
+          if (
+            status.transaction_status === "settlement" ||
+            (status.transaction_status === "capture" &&
+              status.fraud_status !== "challenge")
+          ) {
+            await finalizeSuccessfulPayment(
+              orderId,
+              status.payment_type ?? "Midtrans",
+            );
+            return;
+          }
+          if (
+            ["cancel", "deny", "expire", "failure"].includes(
+              status.transaction_status ?? "",
+            )
+          ) {
+            removeBookingStorage();
+            await alertError(
+              "Pembayaran gagal",
+              "Transaksi Midtrans gagal atau kedaluwarsa. Silakan buat booking kembali.",
+            );
+            if (isMounted.current) router.replace("/beranda/booking");
+            return;
+          }
+        }
+      } catch (error) {
+        console.error("Gagal memantau status pembayaran:", error);
+      } finally {
+        pollingOrders.current.delete(orderId);
+      }
+    },
+    [finalizeSuccessfulPayment, removeBookingStorage, router],
+  );
 
   // detail checkout
   const detailCheckout: DataBookingType = {
@@ -128,56 +292,21 @@ function Checkout() {
         throw new Error("Token pembayaran tidak berhasil dibuat.");
       }
 
-      const response: { token?: string } = await request.json();
+      const response: { token?: string; order_id?: string } =
+        await request.json();
       if (!response.token) {
         throw new Error("Token pembayaran tidak ditemukan.");
       }
+      if (!response.order_id) {
+        throw new Error("ID transaksi pembayaran tidak ditemukan.");
+      }
+      const transactionOrderId = response.order_id;
 
       window.snap.pay(response.token, {
-        onSuccess: async (result) => {
-          const pembayaranRequest: CreatePembayaranType = {
-            total_bayar: dataHelp.total_bayar,
-            metode_pembayaran: result.payment_type,
-            order_id: result.order_id,
-            user: parseInt(bookingStorage?.user ?? ""),
-          };
-
-          const insertPembayaran = await createPembayaran(pembayaranRequest);
-
-          if (!insertPembayaran.status) {
-            console.error(insertPembayaran.error);
-            return;
-          }
-
-          const bookingRequest: CreateBookingType = {
-            tanggal: bookingStorage?.tanggal ?? "",
-            jam: parseInt(bookingStorage?.jam ?? "0"),
-            waktu: parseInt(bookingStorage?.waktu ?? "0"),
-            lapangan: parseInt(bookingStorage?.lapangan ?? "0"),
-            id_pembayaran: insertPembayaran.data.id,
-            user: parseInt(bookingStorage?.user ?? ""),
-          };
-
-          const insertBooking = await createBooking(bookingRequest);
-
-          if (!insertBooking.status) {
-            await alertError(
-              "Booking gagal disimpan",
-              insertBooking.error ?? "Jadwal tidak lagi tersedia.",
-            );
-            return;
-          }
-
-          setBookingStorage({
-            user: "",
-            first_name: "",
-            last_name: "",
-            tanggal: "",
-            jam: "",
-            waktu: "",
-            lapangan: "",
-          });
-          router.push("/beranda");
+        onSuccess: async (result) =>
+          finalizeSuccessfulPayment(result.order_id, result.payment_type),
+        onClose: () => {
+          void monitorClosedTransaction(transactionOrderId);
         },
       });
     } catch (error) {
@@ -191,6 +320,91 @@ function Checkout() {
   }
 
   useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isCheckoutDataValid) {
+      if (checkoutCompleted.current) return;
+
+      removeBookingStorage();
+      router.replace("/beranda/booking");
+      return;
+    }
+
+    const createdAt = Date.parse(
+      bookingStorage?.checkout_created_at ?? "",
+    );
+    const elapsed = Date.now() - createdAt;
+    if (
+      !Number.isFinite(createdAt) ||
+      elapsed >= CHECKOUT_EXPIRATION_MS ||
+      elapsed < 0
+    ) {
+      removeBookingStorage();
+      router.replace("/beranda/booking");
+      return;
+    }
+
+    const readyTimeout = window.setTimeout(
+      () => setIsCheckoutSessionReady(true),
+      0,
+    );
+    const timeout = window.setTimeout(() => {
+      removeBookingStorage();
+      router.replace("/beranda/booking");
+    }, CHECKOUT_EXPIRATION_MS - elapsed);
+
+    return () => {
+      window.clearTimeout(readyTimeout);
+      window.clearTimeout(timeout);
+    };
+  }, [
+    bookingStorage?.checkout_created_at,
+    isCheckoutDataValid,
+    removeBookingStorage,
+    router,
+  ]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const orderId = params.get("order_id");
+    if (!orderId || !/^TRANSACTION-\d{13}-\d{4}$/.test(orderId)) return;
+
+    returnedOrderId.current = orderId;
+    window.history.replaceState(
+      window.history.state,
+      "",
+      "/beranda/checkout",
+    );
+  }, []);
+
+  useEffect(() => {
+    const orderId = returnedOrderId.current;
+    if (
+      !isCheckoutSessionReady ||
+      !isCheckoutDataValid ||
+      isLoadingCheckoutData ||
+      !orderId
+    ) {
+      return;
+    }
+
+    returnedOrderId.current = null;
+    void monitorClosedTransaction(orderId);
+  }, [
+    isCheckoutDataValid,
+    isCheckoutSessionReady,
+    isLoadingCheckoutData,
+    monitorClosedTransaction,
+  ]);
+
+  useEffect(() => {
+    if (!isCheckoutSessionReady || !isCheckoutDataValid) return;
+
     let cancelled = false;
 
     async function loadCheckoutData() {
@@ -235,7 +449,17 @@ function Checkout() {
     return () => {
       cancelled = true;
     };
-  }, [bookingStorage?.jam, bookingStorage?.lapangan, bookingStorage?.waktu]);
+  }, [
+    bookingStorage?.jam,
+    bookingStorage?.lapangan,
+    bookingStorage?.waktu,
+    isCheckoutDataValid,
+    isCheckoutSessionReady,
+  ]);
+
+  if (!isCheckoutSessionReady || !isCheckoutDataValid) {
+    return <LoadingIndicator label="Memeriksa data checkout..." />;
+  }
 
   return (
     <>

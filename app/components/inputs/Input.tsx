@@ -14,6 +14,7 @@ export function Input({
   value,
   required = false,
   showPasswordToggle = false,
+  min,
 }: {
   placeholder: string;
   name: string;
@@ -24,6 +25,7 @@ export function Input({
   value?: string;
   required?: boolean;
   showPasswordToggle?: boolean;
+  min?: string;
 }) {
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const canTogglePassword = type === "password" && showPasswordToggle;
@@ -45,6 +47,7 @@ export function Input({
           onChange={change}
           value={value}
           required={required}
+          min={min}
         />
         {canTogglePassword && (
           <button
