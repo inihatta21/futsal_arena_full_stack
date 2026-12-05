@@ -3,6 +3,7 @@ import midtransClient from "midtrans-client";
 import {
   getMidtransServerKey,
   isMidtransProduction,
+  MidtransConfigurationError,
 } from "@/app/lib/midtrans-config";
 
 type MidtransTransactionParameters = {
@@ -25,9 +26,23 @@ export async function createMidtransTransaction(
   parameters: MidtransTransactionParameters,
 ) {
   const serverKey = getMidtransServerKey();
+  const clientKey = process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY?.trim() ?? "";
+  const isProduction = isMidtransProduction(serverKey);
+
+  if (!clientKey || !clientKey.includes("-client-")) {
+    throw new MidtransConfigurationError(
+      "NEXT_PUBLIC_MIDTRANS_CLIENT_KEY belum diatur atau formatnya tidak valid.",
+    );
+  }
+  if (clientKey.startsWith("SB-") === isProduction) {
+    throw new MidtransConfigurationError(
+      "Server Key dan Client Key Midtrans harus menggunakan mode yang sama.",
+    );
+  }
+
   const midtrans = new midtransClient.Snap({
-    isProduction: isMidtransProduction(serverKey),
-    clientKey: process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY ?? "",
+    isProduction,
+    clientKey,
     serverKey,
   });
 

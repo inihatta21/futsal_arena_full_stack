@@ -28,6 +28,12 @@ import {
   alertSuccess,
 } from "@/app/components/alert/alert";
 
+const midtransClientKey =
+  process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY?.trim() ?? "";
+const midtransSnapUrl = midtransClientKey.startsWith("SB-")
+  ? "https://app.sandbox.midtrans.com/snap/snap.js"
+  : "https://app.midtrans.com/snap/snap.js";
+
 declare global {
   interface Window {
     snap: {
@@ -490,8 +496,8 @@ function Checkout() {
   return (
     <>
       <Script
-        src={process.env.NEXT_PUBLIC_MIDTRANS_SNAP_URL}
-        data-client-key={process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY}
+        src={midtransSnapUrl}
+        data-client-key={midtransClientKey}
         strategy="lazyOnload"
       />
       <div

@@ -5,13 +5,36 @@ import {
   getConfirmedBookingByOrderId,
   syncMidtransTransaction,
 } from "@/app/lib/midtrans-booking";
+import { MidtransConfigurationError } from "@/app/lib/midtrans-config";
 import { NextResponse } from "next/server";
 
 function getMidtransHttpStatus(error: unknown): number | undefined {
   if (typeof error !== "object" || error === null) return undefined;
 
-  const status = "httpStatusCode" in error ? error.httpStatusCode : undefined;
+  const errorRecord = error as Record<string, unknown>;
+  const rawClientData = errorRecord.rawHttpClientData;
+  const rawStatus =
+    typeof rawClientData === "object" && rawClientData !== null
+      ? (rawClientData as Record<string, unknown>).status
+      : undefined;
+  const status =
+    errorRecord.httpStatusCode ?? errorRecord.status ?? rawStatus;
+
   return typeof status === "number" ? status : undefined;
+}
+
+function getMidtransErrorDetails(error: unknown) {
+  if (error instanceof Error) {
+    return {
+      name: error.name,
+      message: error.message.slice(0, 500),
+    };
+  }
+
+  return {
+    name: "UnknownError",
+    message: typeof error === "string" ? error.slice(0, 500) : "Unknown error",
+  };
 }
 
 export async function POST(request: Request) {
@@ -59,6 +82,14 @@ export async function POST(request: Request) {
       { status: 200 },
     );
   } catch (error) {
+    if (error instanceof MidtransConfigurationError) {
+      console.error("Konfigurasi Midtrans belum lengkap.");
+      return NextResponse.json(
+        { error: error.message },
+        { status: 503 },
+      );
+    }
+
     const status = getMidtransHttpStatus(error);
     if (status === 401) {
       console.error("Midtrans menolak kredensial transaksi (HTTP 401).");
@@ -71,10 +102,10 @@ export async function POST(request: Request) {
       );
     }
 
-    console.error(
-      "Gagal membuat transaksi Midtrans.",
-      status ? { status } : undefined,
-    );
+    console.error("Gagal membuat transaksi Midtrans.", {
+      status: status ?? "unknown",
+      ...getMidtransErrorDetails(error),
+    });
     return NextResponse.json(
       { error: "Gagal membuat transaksi Midtrans. Silakan coba kembali." },
       { status: 502 },

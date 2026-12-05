@@ -20,6 +20,15 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Midtrans Configuration
+
+Set these variables in `.env.local` and in the deployment environment:
+
+- `MIDTRANS_SERVER_KEY`: private Midtrans Server Key. Do not use a `NEXT_PUBLIC_` prefix.
+- `NEXT_PUBLIC_MIDTRANS_CLIENT_KEY`: Client Key from the same Midtrans environment.
+
+The Client Key determines which Snap.js URL the checkout page loads, and the Server Key determines the server API environment. Keep both keys in the same environment (Sandbox or Production), then restart the local server or redeploy. Remove any old `NEXT_PUBLIC_MIDTRANS_SERVER_KEY` variable and rotate it if it has been exposed. `NEXT_PUBLIC_MIDTRANS_SNAP_URL` is no longer needed.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
