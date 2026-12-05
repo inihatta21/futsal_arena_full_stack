@@ -443,6 +443,19 @@ async function validateBookingStartTime(tanggal: string, slotId: number) {
 }
 
 export async function createBooking(dataRequest: CreateBookingType) {
+  const { data: existingBooking } = await supabase()
+    .from("booking")
+    .select("id")
+    .eq("id_pembayaran", dataRequest.id_pembayaran)
+    .maybeSingle();
+
+  if (existingBooking) {
+    return {
+      message: "Booking berhasil",
+      status: true as const,
+    };
+  }
+
   const slotError = await validateOperationalSlot(
     dataRequest.jam,
     dataRequest.lapangan,
@@ -466,6 +479,20 @@ export async function createBooking(dataRequest: CreateBookingType) {
 }
 
 export async function createPembayaran(dataRequest: CreatePembayaranType) {
+  const { data: existing } = await supabase()
+    .from("pembayaran")
+    .select()
+    .eq("order_id", dataRequest.order_id)
+    .maybeSingle();
+
+  if (existing) {
+    return {
+      message: "pembayaran success",
+      data: existing,
+      status: true,
+    };
+  }
+
   const { data, error } = await supabase()
     .from("pembayaran")
     .insert(dataRequest)

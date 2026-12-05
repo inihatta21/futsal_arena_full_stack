@@ -38,6 +38,10 @@ declare global {
             payment_type: string;
             order_id: string;
           }) => void | Promise<void>;
+          onPending?: (result: {
+            payment_type: string;
+            order_id: string;
+          }) => void;
           onClose: () => void;
         },
       ) => void;
@@ -54,6 +58,7 @@ type CheckoutBookingStorage = {
   waktu: string;
   lapangan: string;
   checkout_created_at: string;
+  pending_order_id?: string;
 };
 
 const CHECKOUT_EXPIRATION_MS = 2 * 60 * 60 * 1000;
@@ -285,6 +290,13 @@ function Checkout() {
             last_name: detailCheckout.last_name,
             email: auth?.user?.email,
           },
+          booking: {
+            user: bookingStorage?.user,
+            tanggal: bookingStorage?.tanggal,
+            jam: bookingStorage?.jam,
+            waktu: bookingStorage?.waktu,
+            lapangan: bookingStorage?.lapangan,
+          },
         }),
       });
 
@@ -301,12 +313,22 @@ function Checkout() {
         throw new Error("ID transaksi pembayaran tidak ditemukan.");
       }
       const transactionOrderId = response.order_id;
+      if (bookingStorage) {
+        setBookingStorage({
+          ...bookingStorage,
+          pending_order_id: transactionOrderId,
+        });
+      }
 
       window.snap.pay(response.token, {
-        onSuccess: async (result) =>
-          finalizeSuccessfulPayment(result.order_id, result.payment_type),
+        onSuccess: () => {
+          router.replace(`/bookings/${encodeURIComponent(transactionOrderId)}`);
+        },
+        onPending: () => {
+          router.replace(`/bookings/${encodeURIComponent(transactionOrderId)}`);
+        },
         onClose: () => {
-          void monitorClosedTransaction(transactionOrderId);
+          router.replace(`/bookings/${encodeURIComponent(transactionOrderId)}`);
         },
       });
     } catch (error) {
@@ -383,7 +405,7 @@ function Checkout() {
   }, []);
 
   useEffect(() => {
-    const orderId = returnedOrderId.current;
+    const orderId = returnedOrderId.current ?? bookingStorage?.pending_order_id;
     if (
       !isCheckoutSessionReady ||
       !isCheckoutDataValid ||
@@ -396,6 +418,7 @@ function Checkout() {
     returnedOrderId.current = null;
     void monitorClosedTransaction(orderId);
   }, [
+    bookingStorage?.pending_order_id,
     isCheckoutDataValid,
     isCheckoutSessionReady,
     isLoadingCheckoutData,

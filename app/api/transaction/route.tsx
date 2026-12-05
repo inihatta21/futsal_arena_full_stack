@@ -1,7 +1,10 @@
-"use server";
-
 import { createTransction } from "@/app/helper/util";
-import { midtrans } from "@/app/lib/midtrans-client";
+import {
+  MidtransApiError,
+  fetchMidtransTransactionStatus,
+  getConfirmedBookingByOrderId,
+  syncMidtransTransaction,
+} from "@/app/lib/midtrans-booking";
 import { NextResponse } from "next/server";
 
 export async function POST(request: Request) {
@@ -15,6 +18,17 @@ export async function POST(request: Request) {
         : requestUrl.origin);
 
     const orderId = `TRANSACTION-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+    const customField1 = body.booking
+      ? JSON.stringify({
+          u: Number(body.booking.user),
+          t: String(body.booking.tanggal ?? ""),
+          j: Number(body.booking.jam),
+          w: Number(body.booking.waktu),
+          l: Number(body.booking.lapangan),
+          b: parseInt(body.total_bayar, 10),
+        })
+      : undefined;
+
     const parameter = {
       transaction_details: {
         order_id: orderId,
@@ -28,6 +42,7 @@ export async function POST(request: Request) {
         last_name: body.user.last_name,
         email: body.user.email,
       },
+      ...(customField1 ? { custom_field1: customField1 } : {}),
     };
 
     const transaction = await createTransction(parameter);
@@ -55,27 +70,53 @@ export async function GET(request: Request) {
   }
 
   try {
-    const result = await (
-      midtrans as typeof midtrans & {
-        transaction: {
-          status: (id: string) => Promise<{
-            transaction_status?: string;
-            payment_type?: string;
-            fraud_status?: string;
-          }>;
-        };
-      }
-    ).transaction.status(orderId);
+    const existing = await getConfirmedBookingByOrderId(orderId);
+    if (existing.confirmed) {
+      return NextResponse.json(
+        {
+          order_id: orderId,
+          transaction_status: "settlement",
+          payment_type: existing.paymentType,
+          booking_status: "CONFIRMED",
+        },
+        { status: 200, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
+    const result = await fetchMidtransTransactionStatus(orderId);
+    const syncResult = await syncMidtransTransaction(result);
 
     return NextResponse.json(
       {
+        order_id: orderId,
         transaction_status: result.transaction_status,
         payment_type: result.payment_type,
         fraud_status: result.fraud_status,
+        booking_status: syncResult.bookingStatus,
       },
       { status: 200, headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
+    if (error instanceof MidtransApiError && error.status === 404) {
+      return NextResponse.json(
+        {
+          order_id: orderId,
+          transaction_status: "pending",
+          booking_status: "PENDING",
+        },
+        { status: 200, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
+    if (error instanceof MidtransApiError && error.status === 403) {
+      return NextResponse.json(
+        {
+          error: error.message,
+        },
+        { status: 403, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
     console.error("Gagal memeriksa status transaksi Midtrans:", error);
     return NextResponse.json(
       { error: "Status transaksi tidak dapat diperiksa." },
