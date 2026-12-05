@@ -1,5 +1,9 @@
 import crypto from "crypto";
 import { supabaseAdmin } from "@/app/supabase/supabase-client";
+import {
+  getMidtransServerKey,
+  isMidtransProduction,
+} from "@/app/lib/midtrans-config";
 
 export type MidtransStatusResponse = {
   order_id?: string;
@@ -29,25 +33,6 @@ export class MidtransApiError extends Error {
     this.name = "MidtransApiError";
     this.status = status;
   }
-}
-
-function getMidtransServerKey(): string {
-  const serverKey = (
-    process.env.NEXT_PUBLIC_MIDTRANS_SERVER_KEY ??
-    process.env.MIDTRANS_SERVER_KEY ??
-    ""
-  ).trim();
-
-  if (!serverKey) {
-    throw new Error("NEXT_PUBLIC_MIDTRANS_SERVER_KEY belum dikonfigurasi.");
-  }
-  if (!serverKey.includes("-server-")) {
-    throw new Error(
-      "Server Key Midtrans tidak valid: pastikan menggunakan Server Key (-server-), bukan Client Key.",
-    );
-  }
-
-  return serverKey;
 }
 
 export function verifyMidtransSignature(payload: {
@@ -97,9 +82,9 @@ export async function fetchMidtransTransactionStatus(
   orderId: string,
 ): Promise<MidtransStatusResponse> {
   const serverKey = getMidtransServerKey();
-  const baseUrl = serverKey.startsWith("SB-")
-    ? "https://api.sandbox.midtrans.com"
-    : "https://api.midtrans.com";
+  const baseUrl = isMidtransProduction(serverKey)
+    ? "https://api.midtrans.com"
+    : "https://api.sandbox.midtrans.com";
   const authHeader = Buffer.from(`${serverKey}:`).toString("base64");
 
   const targetUrl = `${baseUrl}/v2/${encodeURIComponent(orderId)}/status`;
@@ -116,10 +101,7 @@ export async function fetchMidtransTransactionStatus(
 
   if (!response.ok) {
     const errorBody = await response.text();
-    console.error(
-      `Midtrans status API error (${response.status}) | url=${targetUrl} | keyPrefix=${serverKey.slice(0, 10)}:`,
-      errorBody,
-    );
+    console.error(`Midtrans status API error (${response.status}).`);
     throw new MidtransApiError(
       response.status,
       `Midtrans status API returned ${response.status}: ${errorBody}`,

@@ -1,6 +1,5 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { midtrans } from "../lib/midtrans-client";
 
 // helper tailwind class style
 export function cn(...inputs: ClassValue[]) {
@@ -17,13 +16,4 @@ export function convertToRupiah(num: number) {
     style: "currency",
     currency: "IDR",
   }).format(num);
-}
-
-export async function createTransction(params: any) {
-  try {
-    const transaction = await midtrans.createTransaction(params);
-    return transaction; 
-  } catch (error) {
-    throw error;
-  }
 }

@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/app/supabase/supabase-client";
+import { getMidtransServerKey } from "@/app/lib/midtrans-config";
 
 type MidtransNotificationBody = {
   order_id?: string;
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const serverKey = process.env.NEXT_PUBLIC_MIDTRANS_SERVER_KEY ?? "";
+    const serverKey = getMidtransServerKey();
     const expectedSignature = crypto
       .createHash("sha512")
       .update(`${orderId}${statusCode}${grossAmount}${serverKey}`)

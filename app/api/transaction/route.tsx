@@ -1,4 +1,4 @@
-import { createTransction } from "@/app/helper/util";
+import { createMidtransTransaction } from "@/app/lib/midtrans-client";
 import {
   MidtransApiError,
   fetchMidtransTransactionStatus,
@@ -6,6 +6,13 @@ import {
   syncMidtransTransaction,
 } from "@/app/lib/midtrans-booking";
 import { NextResponse } from "next/server";
+
+function getMidtransHttpStatus(error: unknown): number | undefined {
+  if (typeof error !== "object" || error === null) return undefined;
+
+  const status = "httpStatusCode" in error ? error.httpStatusCode : undefined;
+  return typeof status === "number" ? status : undefined;
+}
 
 export async function POST(request: Request) {
   try {
@@ -45,17 +52,32 @@ export async function POST(request: Request) {
       ...(customField1 ? { custom_field1: customField1 } : {}),
     };
 
-    const transaction = await createTransction(parameter);
+    const transaction = await createMidtransTransaction(parameter);
 
     return NextResponse.json(
       { ...transaction, order_id: orderId },
       { status: 200 },
     );
   } catch (error) {
-    console.error("Error:", error);
+    const status = getMidtransHttpStatus(error);
+    if (status === 401) {
+      console.error("Midtrans menolak kredensial transaksi (HTTP 401).");
+      return NextResponse.json(
+        {
+          error:
+            "Kredensial Midtrans ditolak. Pastikan MIDTRANS_SERVER_KEY sesuai dengan mode Sandbox atau Production.",
+        },
+        { status: 502 },
+      );
+    }
+
+    console.error(
+      "Gagal membuat transaksi Midtrans.",
+      status ? { status } : undefined,
+    );
     return NextResponse.json(
-      { error: "Gagal membuat transaksi" },
-      { status: 500 },
+      { error: "Gagal membuat transaksi Midtrans. Silakan coba kembali." },
+      { status: 502 },
     );
   }
 }

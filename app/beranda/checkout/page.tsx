@@ -301,7 +301,10 @@ function Checkout() {
       });
 
       if (!request.ok) {
-        throw new Error("Token pembayaran tidak berhasil dibuat.");
+        const errorResponse = (await request.json()) as { error?: string };
+        throw new Error(
+          errorResponse.error ?? "Token pembayaran tidak berhasil dibuat.",
+        );
       }
 
       const response: { token?: string; order_id?: string } =
